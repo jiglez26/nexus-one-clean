@@ -7,6 +7,7 @@ import {
 } from "./auth.js";
 
 import "./style.css";
+import { supabase } from "./supabase.js";
 
 const app = document.querySelector("#app");
 
@@ -187,7 +188,11 @@ async function renderAuthenticatedApp() {
     showAuth();
     return;
   }
-
+const { data: profile } = await supabase
+  .from("profiles")
+  .select("*")
+  .eq("id", user.id)
+  .maybeSingle();
   app.innerHTML = `
     <div class="shell">
       <aside class="sidebar">
@@ -218,8 +223,11 @@ async function renderAuthenticatedApp() {
             <span class="eyebrow">PLATAFORMA GLOBAL</span>
             <h1>El mundo nos conecta.</h1>
           </div>
-          <button id="logout" class="logout-button">Cerrar sesión</button>
-        </header>
+          <div style="text-align:right;color:#9aacc5;font-size:12px">
+  <strong style="color:#36d9e8">NEXUS ID</strong><br>
+  ${profile?.email || user.email || "Usuario"}
+</div>
+<button id="logout" class="logout-button">Cerrar sesión</button>
 
         <section class="welcome">
           <div class="welcome-copy">
