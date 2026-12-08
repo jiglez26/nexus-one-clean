@@ -297,5 +297,3 @@ renderAuthenticatedApp().catch(error => {
   console.error(error);
   showAuth("login", "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.");
 });
-
-  
