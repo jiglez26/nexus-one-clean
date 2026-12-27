@@ -110,11 +110,20 @@ function renderRoom(state) {
   $('#copy-code').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);notice('Código copiado.','success')}catch{notice('Tu código es: '+roomCode)}};
   $('#start-game')?.addEventListener('click',startGame);
   $('#leave-room').onclick=()=>{clearInterval(sessionTimer);roomCode='';roomId='';home();};
-  $('#vote-info')?.addEventListener('click',()=>notice('La votación se habilitará en la siguiente actualización.','info'));
+  $('#cast-vote')?.addEventListener('click',castVote);
 }
 async function startGame() {
   try {
     const {error}=await supabase.rpc('im_start_game',{p_room_code:roomCode});
+    if(error) throw error;
+    await refreshRoom();
+  } catch(e) { notice(e.message,'error'); }
+}
+async function castVote() {
+  try {
+    const target=$('#vote-target')?.value;
+    if(!target) throw new Error('Selecciona a un jugador.');
+    const {error}=await supabase.rpc('im_cast_vote',{p_room_code:roomCode,p_target_player_id:target});
     if(error) throw error;
     await refreshRoom();
   } catch(e) { notice(e.message,'error'); }
