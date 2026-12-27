@@ -4,7 +4,7 @@ import './style.css';
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
 const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = url && key && !key.includes('PEGA_AQUI') ? createClient(url, key) : null;
 let playerName = localStorage.getItem('im_player_name') || '';
 let roomCode = '';
