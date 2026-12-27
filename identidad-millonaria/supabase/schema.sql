@@ -107,3 +107,43 @@ end $$;
 
 revoke all on function public.im_create_room(text),public.im_join_room(text,text),public.im_start_game(text),public.im_get_room_state(text),public.im_finish_game(text) from public;
 grant execute on function public.im_create_room(text),public.im_join_room(text,text),public.im_start_game(text),public.im_get_room_state(text),public.im_finish_game(text) to authenticated;
+
+
+create or replace function public.im_cast_vote(p_room_code text,p_target_player_id uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_room public.im_rooms; v_me public.im_players; v_target public.im_players; v_votes int; v_players int;
+begin
+ select * into v_room from public.im_rooms where code=upper(trim(p_room_code)) for update;
+ if not found or v_room.status<>'playing' then raise exception 'La partida no está aceptando votos.'; end if;
+ select * into v_me from public.im_players where room_id=v_room.id and user_id=auth.uid();
+ if not found then raise exception 'No perteneces a esta sala.'; end if;
+ select * into v_target from public.im_players where id=p_target_player_id and room_id=v_room.id;
+ if not found then raise exception 'Jugador no válido.'; end if;
+ if v_target.user_id=v_me.user_id then raise exception 'No puedes votarte a ti mismo.'; end if;
+ insert into public.im_votes(room_id,voter_user_id,target_player_id) values(v_room.id,v_me.user_id,v_target.id)
+ on conflict(room_id,voter_user_id) do nothing;
+ select count(*) into v_votes from public.im_votes where room_id=v_room.id;
+ select count(*) into v_players from public.im_players where room_id=v_room.id;
+ if v_votes>=v_players then update public.im_rooms set status='finished' where id=v_room.id; end if;
+ return jsonb_build_object('votes_received',v_votes,'players_total',v_players,'finished',v_votes>=v_players);
+end $$;
+
+create or replace function public.im_get_room_state(p_room_code text)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_room public.im_rooms; v_me public.im_players; v_players jsonb; v_millionaire text; v_votes int; v_total int; v_has_voted boolean;
+begin
+ select * into v_room from public.im_rooms where code=upper(trim(p_room_code));
+ if not found then raise exception 'La sala no existe.'; end if;
+ select * into v_me from public.im_players where room_id=v_room.id and user_id=auth.uid();
+ if not found then raise exception 'No perteneces a esta sala.'; end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'is_host',p.is_host,'is_ready',true) order by p.joined_at),'[]'::jsonb) into v_players
+ from public.im_players p where p.room_id=v_room.id;
+ select count(*) into v_votes from public.im_votes where room_id=v_room.id;
+ select count(*) into v_total from public.im_players where room_id=v_room.id;
+ select exists(select 1 from public.im_votes where room_id=v_room.id and voter_user_id=auth.uid()) into v_has_voted;
+ if v_room.status='finished' then select name into v_millionaire from public.im_players where room_id=v_room.id and role='millionaire'; end if;
+ return jsonb_build_object('code',v_room.code,'status',v_room.status,'is_host',v_me.is_host,'my_role',v_me.role,'my_player_id',v_me.id,'players',v_players,'millionaire_name',v_millionaire,'votes_received',v_votes,'players_total',v_total,'has_voted',v_has_voted);
+end $$;
+
+revoke all on function public.im_cast_vote(text,uuid) from public;
+grant execute on function public.im_cast_vote(text,uuid),public.im_get_room_state(text) to authenticated;
